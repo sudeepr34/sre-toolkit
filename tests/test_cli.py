@@ -2284,3 +2284,37 @@ def test_endpoints_audit_missing_file_errors(tmp_path, capsys):
     rc = main(["endpoints", "audit", "--services", str(tmp_path / "nope.json")])
     assert rc == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_topology_audit_clean_exit_0(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "workloads.json"
+    path.write_text(_json.dumps([
+        {"name": "api", "namespace": "prod", "replicas": 3,
+         "zones": 3, "max_skew": 1, "owner": "platform"},
+    ]))
+    rc = main(["topology", "audit", "--workloads", str(path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Workloads checked: 1" in out
+    assert "- Blocked: 0" in out
+
+
+def test_topology_audit_blocked_exit_1(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "workloads.json"
+    path.write_text(_json.dumps([
+        {"name": "api", "namespace": "prod", "replicas": 3,
+         "zones": 1, "max_skew": 1, "owner": "platform"},
+    ]))
+    rc = main(["topology", "audit", "--workloads", str(path)])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "- Blocked: 1" in out
+    assert "| api | prod | 3 | 1 | 1 | platform | blocked | single-zone deployment |" in out
+
+
+def test_topology_audit_missing_file_errors(tmp_path, capsys):
+    rc = main(["topology", "audit", "--workloads", str(tmp_path / "nope.json")])
+    assert rc == 2
+    assert "error:" in capsys.readouterr().err

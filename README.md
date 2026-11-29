@@ -231,6 +231,9 @@ sre-toolkit podsecurity audit --pods pods.json
 
 # Service endpoints audit: no ready endpoints, partial readiness, or a single ready endpoint
 sre-toolkit endpoints audit --services services.json
+
+# Workload topology-spread audit: single-zone, fewer than 3 zones, single replica, or skewed
+sre-toolkit topology audit --workloads workloads.json
 ```
 
 Example output:

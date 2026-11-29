@@ -93,6 +93,9 @@ from .podsecurity import to_markdown as ps_to_markdown
 from .endpoints import check_endpoints as ep_check_services
 from .endpoints import endpoints_from_json as ep_services_from_json
 from .endpoints import to_markdown as ep_to_markdown
+from .topology import check_topology as tp_check_workloads
+from .topology import topology_from_json as tp_workloads_from_json
+from .topology import to_markdown as tp_to_markdown
 from .nodes import check_nodes as nodes_check_nodes
 from .nodes import nodes_from_json as nodes_nodes_from_json
 from .nodes import to_markdown as nodes_to_markdown
@@ -513,6 +516,18 @@ def cmd_endpoints_audit(args: argparse.Namespace) -> int:
         return 2
     results = ep_check_services(ep_services_from_json(data))
     print(ep_to_markdown(results))
+    return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
+
+
+def cmd_topology_audit(args: argparse.Namespace) -> int:
+    try:
+        with open(args.workloads) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read {args.workloads}: {exc}", file=sys.stderr)
+        return 2
+    results = tp_check_workloads(tp_workloads_from_json(data))
+    print(tp_to_markdown(results))
     return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
 
 
@@ -2357,6 +2372,20 @@ def build_parser() -> argparse.ArgumentParser:
         "total_endpoints, owner}.",
     )
     ep_audit.set_defaults(func=cmd_endpoints_audit)
+
+    tp = sub.add_parser("topology", help="Audit workload topology spread.")
+    tp_sub = tp.add_subparsers(dest="tp_command", required=True)
+
+    tp_audit = tp_sub.add_parser(
+        "audit", help="Flag risky workload topology spread from a JSON file."
+    )
+    tp_audit.add_argument(
+        "--workloads",
+        required=True,
+        help="JSON file: list of {name, namespace, replicas, "
+        "zones, max_skew, owner}.",
+    )
+    tp_audit.set_defaults(func=cmd_topology_audit)
     return parser
 
 
