@@ -2318,3 +2318,42 @@ def test_topology_audit_missing_file_errors(tmp_path, capsys):
     rc = main(["topology", "audit", "--workloads", str(tmp_path / "nope.json")])
     assert rc == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_gateway_audit_clean_exit_0(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "routes.json"
+    path.write_text(_json.dumps([
+        {"name": "api", "namespace": "prod", "parent": "prod-gw",
+         "backend": "api-svc", "tls": True,
+         "hostname": "api.example.com", "owner": "platform"},
+    ]))
+    rc = main(["gateway", "audit", "--routes", str(path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Routes checked: 1" in out
+    assert "- Blocked: 0" in out
+
+
+def test_gateway_audit_blocked_exit_1(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "routes.json"
+    path.write_text(_json.dumps([
+        {"name": "api", "namespace": "prod", "parent": "",
+         "backend": "api-svc", "tls": True,
+         "hostname": "api.example.com", "owner": "platform"},
+    ]))
+    rc = main(["gateway", "audit", "--routes", str(path)])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "- Blocked: 1" in out
+    assert (
+        "| api | prod | — | api-svc | yes | api.example.com | platform "
+        "| blocked | no parent gateway |" in out
+    )
+
+
+def test_gateway_audit_missing_file_errors(tmp_path, capsys):
+    rc = main(["gateway", "audit", "--routes", str(tmp_path / "nope.json")])
+    assert rc == 2
+    assert "error:" in capsys.readouterr().err

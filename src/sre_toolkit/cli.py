@@ -96,6 +96,9 @@ from .endpoints import to_markdown as ep_to_markdown
 from .topology import check_topology as tp_check_workloads
 from .topology import topology_from_json as tp_workloads_from_json
 from .topology import to_markdown as tp_to_markdown
+from .gateway import check_gateway as gw_check_routes
+from .gateway import gateway_from_json as gw_routes_from_json
+from .gateway import to_markdown as gw_to_markdown
 from .nodes import check_nodes as nodes_check_nodes
 from .nodes import nodes_from_json as nodes_nodes_from_json
 from .nodes import to_markdown as nodes_to_markdown
@@ -528,6 +531,18 @@ def cmd_topology_audit(args: argparse.Namespace) -> int:
         return 2
     results = tp_check_workloads(tp_workloads_from_json(data))
     print(tp_to_markdown(results))
+    return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
+
+
+def cmd_gateway_audit(args: argparse.Namespace) -> int:
+    try:
+        with open(args.routes) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read {args.routes}: {exc}", file=sys.stderr)
+        return 2
+    results = gw_check_routes(gw_routes_from_json(data))
+    print(gw_to_markdown(results))
     return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
 
 
@@ -2386,6 +2401,20 @@ def build_parser() -> argparse.ArgumentParser:
         "zones, max_skew, owner}.",
     )
     tp_audit.set_defaults(func=cmd_topology_audit)
+
+    gw = sub.add_parser("gateway", help="Audit Gateway API routes.")
+    gw_sub = gw.add_subparsers(dest="gw_command", required=True)
+
+    gw_audit = gw_sub.add_parser(
+        "audit", help="Flag risky Gateway API routes from a JSON file."
+    )
+    gw_audit.add_argument(
+        "--routes",
+        required=True,
+        help="JSON file: list of {name, namespace, parent, "
+        "backend, tls, hostname, owner}.",
+    )
+    gw_audit.set_defaults(func=cmd_gateway_audit)
     return parser
 
 
