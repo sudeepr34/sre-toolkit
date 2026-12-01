@@ -2357,3 +2357,42 @@ def test_gateway_audit_missing_file_errors(tmp_path, capsys):
     rc = main(["gateway", "audit", "--routes", str(tmp_path / "nope.json")])
     assert rc == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_pv_audit_clean_exit_0(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "volumes.json"
+    path.write_text(_json.dumps([
+        {"name": "pv-data", "capacity_gi": 100, "phase": "Bound",
+         "reclaim": "Retain", "storage_class": "fast",
+         "claim": "data-pvc", "owner": "platform"},
+    ]))
+    rc = main(["pv", "audit", "--volumes", str(path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Volumes checked: 1" in out
+    assert "- Blocked: 0" in out
+
+
+def test_pv_audit_blocked_exit_1(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "volumes.json"
+    path.write_text(_json.dumps([
+        {"name": "pv-data", "capacity_gi": 100, "phase": "Failed",
+         "reclaim": "Retain", "storage_class": "fast",
+         "claim": "data-pvc", "owner": "platform"},
+    ]))
+    rc = main(["pv", "audit", "--volumes", str(path)])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "- Blocked: 1" in out
+    assert (
+        "| pv-data | 100Gi | Failed | Retain | fast | data-pvc | platform "
+        "| blocked | failed phase |" in out
+    )
+
+
+def test_pv_audit_missing_file_errors(tmp_path, capsys):
+    rc = main(["pv", "audit", "--volumes", str(tmp_path / "nope.json")])
+    assert rc == 2
+    assert "error:" in capsys.readouterr().err

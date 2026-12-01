@@ -237,6 +237,9 @@ sre-toolkit topology audit --workloads workloads.json
 
 # Gateway API route audit: unattached routes, missing backends, no TLS, or catch-all hostnames
 sre-toolkit gateway audit --routes routes.json
+
+# PersistentVolume audit: failed or released volumes, reclaim Delete, or no storage class or owner
+sre-toolkit pv audit --volumes volumes.json
 ```
 
 Example output:

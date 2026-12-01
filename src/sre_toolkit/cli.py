@@ -99,6 +99,9 @@ from .topology import to_markdown as tp_to_markdown
 from .gateway import check_gateway as gw_check_routes
 from .gateway import gateway_from_json as gw_routes_from_json
 from .gateway import to_markdown as gw_to_markdown
+from .pv import check_pvs as pv_check_volumes
+from .pv import pvs_from_json as pv_volumes_from_json
+from .pv import to_markdown as pv_to_markdown
 from .nodes import check_nodes as nodes_check_nodes
 from .nodes import nodes_from_json as nodes_nodes_from_json
 from .nodes import to_markdown as nodes_to_markdown
@@ -543,6 +546,18 @@ def cmd_gateway_audit(args: argparse.Namespace) -> int:
         return 2
     results = gw_check_routes(gw_routes_from_json(data))
     print(gw_to_markdown(results))
+    return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
+
+
+def cmd_pv_audit(args: argparse.Namespace) -> int:
+    try:
+        with open(args.volumes) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read {args.volumes}: {exc}", file=sys.stderr)
+        return 2
+    results = pv_check_volumes(pv_volumes_from_json(data))
+    print(pv_to_markdown(results))
     return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
 
 
@@ -2415,6 +2430,20 @@ def build_parser() -> argparse.ArgumentParser:
         "backend, tls, hostname, owner}.",
     )
     gw_audit.set_defaults(func=cmd_gateway_audit)
+
+    pv = sub.add_parser("pv", help="Audit PersistentVolumes.")
+    pv_sub = pv.add_subparsers(dest="pv_command", required=True)
+
+    pv_audit = pv_sub.add_parser(
+        "audit", help="Flag risky PersistentVolumes from a JSON file."
+    )
+    pv_audit.add_argument(
+        "--volumes",
+        required=True,
+        help="JSON file: list of {name, capacity_gi, phase, "
+        "reclaim, storage_class, claim, owner}.",
+    )
+    pv_audit.set_defaults(func=cmd_pv_audit)
     return parser
 
 
