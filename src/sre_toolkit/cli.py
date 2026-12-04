@@ -102,6 +102,9 @@ from .gateway import to_markdown as gw_to_markdown
 from .pv import check_pvs as pv_check_volumes
 from .pv import pvs_from_json as pv_volumes_from_json
 from .pv import to_markdown as pv_to_markdown
+from .replicaset import check_replicasets as rs_check_replicasets
+from .replicaset import replicasets_from_json as rs_replicasets_from_json
+from .replicaset import to_markdown as rs_to_markdown
 from .nodes import check_nodes as nodes_check_nodes
 from .nodes import nodes_from_json as nodes_nodes_from_json
 from .nodes import to_markdown as nodes_to_markdown
@@ -558,6 +561,18 @@ def cmd_pv_audit(args: argparse.Namespace) -> int:
         return 2
     results = pv_check_volumes(pv_volumes_from_json(data))
     print(pv_to_markdown(results))
+    return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
+
+
+def cmd_replicaset_audit(args: argparse.Namespace) -> int:
+    try:
+        with open(args.replicasets) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read {args.replicasets}: {exc}", file=sys.stderr)
+        return 2
+    results = rs_check_replicasets(rs_replicasets_from_json(data))
+    print(rs_to_markdown(results))
     return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
 
 
@@ -2444,6 +2459,20 @@ def build_parser() -> argparse.ArgumentParser:
         "reclaim, storage_class, claim, owner}.",
     )
     pv_audit.set_defaults(func=cmd_pv_audit)
+
+    rs = sub.add_parser("replicaset", help="Audit ReplicaSets.")
+    rs_sub = rs.add_subparsers(dest="rs_command", required=True)
+
+    rs_audit = rs_sub.add_parser(
+        "audit", help="Flag risky ReplicaSets from a JSON file."
+    )
+    rs_audit.add_argument(
+        "--replicasets",
+        required=True,
+        help="JSON file: list of {name, namespace, desired, "
+        "available, ready, owner, revision, latest_revision}.",
+    )
+    rs_audit.set_defaults(func=cmd_replicaset_audit)
     return parser
 
 

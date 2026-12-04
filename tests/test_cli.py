@@ -2396,3 +2396,42 @@ def test_pv_audit_missing_file_errors(tmp_path, capsys):
     rc = main(["pv", "audit", "--volumes", str(tmp_path / "nope.json")])
     assert rc == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_replicaset_audit_clean_exit_0(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "replicasets.json"
+    path.write_text(_json.dumps([
+        {"name": "api-abc12", "namespace": "prod", "desired": 3,
+         "available": 3, "ready": 3, "owner": "api",
+         "revision": 3, "latest_revision": 3},
+    ]))
+    rc = main(["replicaset", "audit", "--replicasets", str(path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "ReplicaSets checked: 1" in out
+    assert "- Blocked: 0" in out
+
+
+def test_replicaset_audit_blocked_exit_1(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "replicasets.json"
+    path.write_text(_json.dumps([
+        {"name": "api-dead", "namespace": "prod", "desired": 3,
+         "available": 0, "ready": 0, "owner": "api",
+         "revision": 3, "latest_revision": 3},
+    ]))
+    rc = main(["replicaset", "audit", "--replicasets", str(path)])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "- Blocked: 1" in out
+    assert (
+        "| api-dead | prod | 3 | 0 | 0 | api | 3/3 "
+        "| blocked | no available replicas |" in out
+    )
+
+
+def test_replicaset_audit_missing_file_errors(tmp_path, capsys):
+    rc = main(["replicaset", "audit", "--replicasets", str(tmp_path / "nope.json")])
+    assert rc == 2
+    assert "error:" in capsys.readouterr().err

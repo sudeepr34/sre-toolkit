@@ -240,6 +240,9 @@ sre-toolkit gateway audit --routes routes.json
 
 # PersistentVolume audit: failed or released volumes, reclaim Delete, or no storage class or owner
 sre-toolkit pv audit --volumes volumes.json
+
+# ReplicaSet audit: no available replicas, orphaned sets still serving, degraded, or superseded revisions
+sre-toolkit replicaset audit --replicasets replicasets.json
 ```
 
 Example output:
