@@ -243,6 +243,9 @@ sre-toolkit pv audit --volumes volumes.json
 
 # ReplicaSet audit: no available replicas, orphaned sets still serving, degraded, or superseded revisions
 sre-toolkit replicaset audit --replicasets replicasets.json
+
+# VolumeSnapshot audit: not ready to use, missing source PVC, stale, or no snapshot class or owner
+sre-toolkit snapshot audit --snapshots snapshots.json
 ```
 
 Example output:

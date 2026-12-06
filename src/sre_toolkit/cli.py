@@ -105,6 +105,9 @@ from .pv import to_markdown as pv_to_markdown
 from .replicaset import check_replicasets as rs_check_replicasets
 from .replicaset import replicasets_from_json as rs_replicasets_from_json
 from .replicaset import to_markdown as rs_to_markdown
+from .snapshot import check_snapshots as sn_check_snapshots
+from .snapshot import snapshots_from_json as sn_snapshots_from_json
+from .snapshot import to_markdown as sn_to_markdown
 from .nodes import check_nodes as nodes_check_nodes
 from .nodes import nodes_from_json as nodes_nodes_from_json
 from .nodes import to_markdown as nodes_to_markdown
@@ -573,6 +576,18 @@ def cmd_replicaset_audit(args: argparse.Namespace) -> int:
         return 2
     results = rs_check_replicasets(rs_replicasets_from_json(data))
     print(rs_to_markdown(results))
+    return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
+
+
+def cmd_snapshot_audit(args: argparse.Namespace) -> int:
+    try:
+        with open(args.snapshots) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read {args.snapshots}: {exc}", file=sys.stderr)
+        return 2
+    results = sn_check_snapshots(sn_snapshots_from_json(data))
+    print(sn_to_markdown(results))
     return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
 
 
@@ -2473,6 +2488,20 @@ def build_parser() -> argparse.ArgumentParser:
         "available, ready, owner, revision, latest_revision}.",
     )
     rs_audit.set_defaults(func=cmd_replicaset_audit)
+
+    sn = sub.add_parser("snapshot", help="Audit VolumeSnapshots.")
+    sn_sub = sn.add_subparsers(dest="sn_command", required=True)
+
+    sn_audit = sn_sub.add_parser(
+        "audit", help="Flag risky VolumeSnapshots from a JSON file."
+    )
+    sn_audit.add_argument(
+        "--snapshots",
+        required=True,
+        help="JSON file: list of {name, namespace, ready_to_use, "
+        "source_pvc, snapshot_class, age_days, owner}.",
+    )
+    sn_audit.set_defaults(func=cmd_snapshot_audit)
     return parser
 
 

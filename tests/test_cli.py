@@ -2435,3 +2435,44 @@ def test_replicaset_audit_missing_file_errors(tmp_path, capsys):
     rc = main(["replicaset", "audit", "--replicasets", str(tmp_path / "nope.json")])
     assert rc == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_snapshot_audit_clean_exit_0(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "snapshots.json"
+    path.write_text(_json.dumps([
+        {"name": "db-snap-20261201", "namespace": "prod",
+         "ready_to_use": True, "source_pvc": "db-data",
+         "snapshot_class": "csi-snapclass", "age_days": 3,
+         "owner": "platform"},
+    ]))
+    rc = main(["snapshot", "audit", "--snapshots", str(path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Snapshots checked: 1" in out
+    assert "- Blocked: 0" in out
+
+
+def test_snapshot_audit_blocked_exit_1(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "snapshots.json"
+    path.write_text(_json.dumps([
+        {"name": "db-snap-bad", "namespace": "prod",
+         "ready_to_use": False, "source_pvc": "db-data",
+         "snapshot_class": "csi-snapclass", "age_days": 3,
+         "owner": "platform"},
+    ]))
+    rc = main(["snapshot", "audit", "--snapshots", str(path)])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "- Blocked: 1" in out
+    assert (
+        "| db-snap-bad | prod | no | db-data | csi-snapclass | 3d "
+        "| platform | blocked | not ready to use |" in out
+    )
+
+
+def test_snapshot_audit_missing_file_errors(tmp_path, capsys):
+    rc = main(["snapshot", "audit", "--snapshots", str(tmp_path / "nope.json")])
+    assert rc == 2
+    assert "error:" in capsys.readouterr().err
