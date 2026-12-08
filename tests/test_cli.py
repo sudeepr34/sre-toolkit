@@ -2476,3 +2476,42 @@ def test_snapshot_audit_missing_file_errors(tmp_path, capsys):
     rc = main(["snapshot", "audit", "--snapshots", str(tmp_path / "nope.json")])
     assert rc == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_crd_audit_clean_exit_0(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "crds.json"
+    path.write_text(_json.dumps([
+        {"name": "widgets.example.com", "versions_served": 2,
+         "has_storage_version": True, "has_schema": True,
+         "deprecated_served": 0, "owner": "platform"},
+    ]))
+    rc = main(["crd", "audit", "--crds", str(path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "CRDs checked: 1" in out
+    assert "- Blocked: 0" in out
+
+
+def test_crd_audit_blocked_exit_1(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "crds.json"
+    path.write_text(_json.dumps([
+        {"name": "broken.example.com", "versions_served": 0,
+         "has_storage_version": True, "has_schema": True,
+         "deprecated_served": 0, "owner": "platform"},
+    ]))
+    rc = main(["crd", "audit", "--crds", str(path)])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "- Blocked: 1" in out
+    assert (
+        "| broken.example.com | 0 | yes | yes | 0 "
+        "| platform | blocked | no served versions |" in out
+    )
+
+
+def test_crd_audit_missing_file_errors(tmp_path, capsys):
+    rc = main(["crd", "audit", "--crds", str(tmp_path / "nope.json")])
+    assert rc == 2
+    assert "error:" in capsys.readouterr().err

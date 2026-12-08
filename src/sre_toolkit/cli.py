@@ -108,6 +108,9 @@ from .replicaset import to_markdown as rs_to_markdown
 from .snapshot import check_snapshots as sn_check_snapshots
 from .snapshot import snapshots_from_json as sn_snapshots_from_json
 from .snapshot import to_markdown as sn_to_markdown
+from .crd import check_crds as crd_check_crds
+from .crd import crds_from_json as crd_crds_from_json
+from .crd import to_markdown as crd_to_markdown
 from .nodes import check_nodes as nodes_check_nodes
 from .nodes import nodes_from_json as nodes_nodes_from_json
 from .nodes import to_markdown as nodes_to_markdown
@@ -588,6 +591,18 @@ def cmd_snapshot_audit(args: argparse.Namespace) -> int:
         return 2
     results = sn_check_snapshots(sn_snapshots_from_json(data))
     print(sn_to_markdown(results))
+    return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
+
+
+def cmd_crd_audit(args: argparse.Namespace) -> int:
+    try:
+        with open(args.crds) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read {args.crds}: {exc}", file=sys.stderr)
+        return 2
+    results = crd_check_crds(crd_crds_from_json(data))
+    print(crd_to_markdown(results))
     return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
 
 
@@ -2502,6 +2517,20 @@ def build_parser() -> argparse.ArgumentParser:
         "source_pvc, snapshot_class, age_days, owner}.",
     )
     sn_audit.set_defaults(func=cmd_snapshot_audit)
+
+    crd = sub.add_parser("crd", help="Audit CustomResourceDefinitions.")
+    crd_sub = crd.add_subparsers(dest="crd_command", required=True)
+
+    crd_audit = crd_sub.add_parser(
+        "audit", help="Flag risky CustomResourceDefinitions from a JSON file."
+    )
+    crd_audit.add_argument(
+        "--crds",
+        required=True,
+        help="JSON file: list of {name, versions_served, "
+        "has_storage_version, has_schema, deprecated_served, owner}.",
+    )
+    crd_audit.set_defaults(func=cmd_crd_audit)
     return parser
 
 

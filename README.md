@@ -246,6 +246,9 @@ sre-toolkit replicaset audit --replicasets replicasets.json
 
 # VolumeSnapshot audit: not ready to use, missing source PVC, stale, or no snapshot class or owner
 sre-toolkit snapshot audit --snapshots snapshots.json
+
+# CustomResourceDefinition audit: no served versions, no schema, deprecated versions, or no owner
+sre-toolkit crd audit --crds crds.json
 ```
 
 Example output:
