@@ -2515,3 +2515,44 @@ def test_crd_audit_missing_file_errors(tmp_path, capsys):
     rc = main(["crd", "audit", "--crds", str(tmp_path / "nope.json")])
     assert rc == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_endpointslice_audit_clean_exit_0(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "slices.json"
+    path.write_text(_json.dumps([
+        {"name": "checkout-abc12", "service": "checkout",
+         "endpoints": 3, "ready": 3, "orphaned": False,
+         "owner": "platform"},
+    ]))
+    rc = main(["endpointslice", "audit", "--slices", str(path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Slices checked: 1" in out
+    assert "- Blocked: 0" in out
+
+
+def test_endpointslice_audit_blocked_exit_1(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "slices.json"
+    path.write_text(_json.dumps([
+        {"name": "empty-xyz98", "service": "checkout",
+         "endpoints": 0, "ready": 0, "orphaned": False,
+         "owner": "platform"},
+    ]))
+    rc = main(["endpointslice", "audit", "--slices", str(path)])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "- Blocked: 1" in out
+    assert (
+        "| empty-xyz98 | checkout | 0 | 0 | no "
+        "| platform | blocked | no endpoints |" in out
+    )
+
+
+def test_endpointslice_audit_missing_file_errors(tmp_path, capsys):
+    rc = main(
+        ["endpointslice", "audit", "--slices", str(tmp_path / "nope.json")]
+    )
+    assert rc == 2
+    assert "error:" in capsys.readouterr().err

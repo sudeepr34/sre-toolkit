@@ -111,6 +111,9 @@ from .snapshot import to_markdown as sn_to_markdown
 from .crd import check_crds as crd_check_crds
 from .crd import crds_from_json as crd_crds_from_json
 from .crd import to_markdown as crd_to_markdown
+from .endpointslice import check_slices as es_check_slices
+from .endpointslice import slices_from_json as es_slices_from_json
+from .endpointslice import to_markdown as es_to_markdown
 from .nodes import check_nodes as nodes_check_nodes
 from .nodes import nodes_from_json as nodes_nodes_from_json
 from .nodes import to_markdown as nodes_to_markdown
@@ -603,6 +606,18 @@ def cmd_crd_audit(args: argparse.Namespace) -> int:
         return 2
     results = crd_check_crds(crd_crds_from_json(data))
     print(crd_to_markdown(results))
+    return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
+
+
+def cmd_endpointslice_audit(args: argparse.Namespace) -> int:
+    try:
+        with open(args.slices) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read {args.slices}: {exc}", file=sys.stderr)
+        return 2
+    results = es_check_slices(es_slices_from_json(data))
+    print(es_to_markdown(results))
     return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
 
 
@@ -2531,6 +2546,24 @@ def build_parser() -> argparse.ArgumentParser:
         "has_storage_version, has_schema, deprecated_served, owner}.",
     )
     crd_audit.set_defaults(func=cmd_crd_audit)
+
+    endpointslice = sub.add_parser(
+        "endpointslice", help="Audit EndpointSlices."
+    )
+    endpointslice_sub = endpointslice.add_subparsers(
+        dest="endpointslice_command", required=True
+    )
+
+    endpointslice_audit = endpointslice_sub.add_parser(
+        "audit", help="Flag risky EndpointSlices from a JSON file."
+    )
+    endpointslice_audit.add_argument(
+        "--slices",
+        required=True,
+        help="JSON file: list of {name, service, endpoints, "
+        "ready, orphaned, owner}.",
+    )
+    endpointslice_audit.set_defaults(func=cmd_endpointslice_audit)
     return parser
 
 

@@ -249,6 +249,9 @@ sre-toolkit snapshot audit --snapshots snapshots.json
 
 # CustomResourceDefinition audit: no served versions, no schema, deprecated versions, or no owner
 sre-toolkit crd audit --crds crds.json
+
+# EndpointSlice audit: no endpoints, no ready endpoints, orphaned slices, or no owner
+sre-toolkit endpointslice audit --slices slices.json
 ```
 
 Example output:
