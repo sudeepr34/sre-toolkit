@@ -252,6 +252,9 @@ sre-toolkit crd audit --crds crds.json
 
 # EndpointSlice audit: no endpoints, no ready endpoints, orphaned slices, or no owner
 sre-toolkit endpointslice audit --slices slices.json
+
+# Lease audit: no holder, expired or stale renewal, flapping leadership, slow failover, or no owner
+sre-toolkit lease audit --leases leases.json
 ```
 
 Example output:

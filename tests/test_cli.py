@@ -2556,3 +2556,42 @@ def test_endpointslice_audit_missing_file_errors(tmp_path, capsys):
     )
     assert rc == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_lease_audit_clean_exit_0(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "leases.json"
+    path.write_text(_json.dumps([
+        {"name": "kube-scheduler", "namespace": "kube-system",
+         "holder": "node-a_1234", "lease_duration_seconds": 15,
+         "renew_age_seconds": 2, "transitions": 1, "owner": "platform"},
+    ]))
+    rc = main(["lease", "audit", "--leases", str(path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Leases checked: 1" in out
+    assert "- Blocked: 0" in out
+
+
+def test_lease_audit_blocked_exit_1(tmp_path, capsys):
+    import json as _json
+    path = tmp_path / "leases.json"
+    path.write_text(_json.dumps([
+        {"name": "leader", "namespace": "app", "holder": "",
+         "lease_duration_seconds": 15, "renew_age_seconds": 0,
+         "transitions": 3, "owner": "platform"},
+    ]))
+    rc = main(["lease", "audit", "--leases", str(path)])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "- Blocked: 1" in out
+    assert (
+        "| leader | app | — | 15 | 0 | 3 "
+        "| platform | blocked | no holder |" in out
+    )
+
+
+def test_lease_audit_missing_file_errors(tmp_path, capsys):
+    rc = main(["lease", "audit", "--leases", str(tmp_path / "nope.json")])
+    assert rc == 2
+    assert "error:" in capsys.readouterr().err

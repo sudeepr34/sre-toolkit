@@ -114,6 +114,9 @@ from .crd import to_markdown as crd_to_markdown
 from .endpointslice import check_slices as es_check_slices
 from .endpointslice import slices_from_json as es_slices_from_json
 from .endpointslice import to_markdown as es_to_markdown
+from .lease import check_leases as lease_check_leases
+from .lease import leases_from_json as lease_leases_from_json
+from .lease import to_markdown as lease_to_markdown
 from .nodes import check_nodes as nodes_check_nodes
 from .nodes import nodes_from_json as nodes_nodes_from_json
 from .nodes import to_markdown as nodes_to_markdown
@@ -618,6 +621,18 @@ def cmd_endpointslice_audit(args: argparse.Namespace) -> int:
         return 2
     results = es_check_slices(es_slices_from_json(data))
     print(es_to_markdown(results))
+    return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
+
+
+def cmd_lease_audit(args: argparse.Namespace) -> int:
+    try:
+        with open(args.leases) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(f"error: cannot read {args.leases}: {exc}", file=sys.stderr)
+        return 2
+    results = lease_check_leases(lease_leases_from_json(data))
+    print(lease_to_markdown(results))
     return 1 if any(r.verdict in ("blocked", "risky") for r in results) else 0
 
 
@@ -2564,7 +2579,22 @@ def build_parser() -> argparse.ArgumentParser:
         "ready, orphaned, owner}.",
     )
     endpointslice_audit.set_defaults(func=cmd_endpointslice_audit)
+
+    lease = sub.add_parser("lease", help="Audit leader-election Leases.")
+    lease_sub = lease.add_subparsers(dest="lease_command", required=True)
+
+    lease_audit = lease_sub.add_parser(
+        "audit", help="Flag risky Leases from a JSON file."
+    )
+    lease_audit.add_argument(
+        "--leases",
+        required=True,
+        help="JSON file: list of {name, namespace, holder, "
+        "lease_duration_seconds, renew_age_seconds, transitions, owner}.",
+    )
+    lease_audit.set_defaults(func=cmd_lease_audit)
     return parser
+
 
 
 def main(argv: list[str] | None = None) -> int:
